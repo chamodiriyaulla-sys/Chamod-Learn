@@ -17,6 +17,9 @@ import vm from 'node:vm'
 new vm.Script(readFileSync('index.html','utf8').split('<script>').at(-1).split('</script>')[0])
 mkdirSync('dist',{recursive:true})
 copyFileSync('index.html','dist/index.html')
+if (existsSync('favicon.png')) {
+  copyFileSync('favicon.png', 'dist/favicon.png')
+}
 writeFileSync('dist/version.txt','Chamod Learn CL-02')
 console.log('Chamod Learn CL-02 ready')
 for(const file of ['netlify/functions/api.js','netlify/functions/gemini.js','routes.js','storage.js','backend.js','assistant.js','papers.json','netlify.toml']){
