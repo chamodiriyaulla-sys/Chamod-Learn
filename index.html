@@ -122,6 +122,13 @@ body,header,article,dialog,.hero,.panel{transition:background-color .25s,color .
 </dialog>
 <dialog id=modal></dialog><div id=note role=status></div>
 <script>
+function endpoint(path){
+ const [target,query]=path.split('?')
+ return target==='/assistant'?'/.netlify/functions/gemini':'/.netlify/functions/api?route='+target+(query?'&'+query:'')
+}
+function requestAPI(path,options={}){
+ return fetch(endpoint(path),{...options,signal:AbortSignal.timeout(path==='/assistant'?22000:30000)})
+}
 let isOwner=false;const papers=[], $=id=>document.getElementById(id)
 const paths={Browse:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',Saved:'M6 3h12v18l-6-4-6 4z',History:'M3 10a9 9 0 1 1 1 7M3 4v6h6M12 7v6l4 2',guest:'M16 8a4 4 0 1 1-8 0a4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0',search:'M17 10a7 7 0 1 1-14 0a7 7 0 0 1 14 0M15 15l6 6',down:'M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6',eye:'M2 12Q12-4 22 12Q12 28 2 12M15 12a3 3 0 1 1-6 0a3 3 0 0 1 6 0',Mathematics:'M5 2h14v20H5z M8 6h8M9 11h.1M15 11h.1M9 15h.1M15 15v3M9 18h.1',Science:'M8 3h8M10 3v7L4 20Q4 21 6 21h12q2 0 2-1l-6-10V3M8 14h8',English:'M2 5q6-2 10 1q4-3 10-1v15q-6-2-10 0q-4-2-10 0zM12 6v14',ICT:'M2 4h20v13H2zM12 17v4M8 21h8M9 8l-3 2 3 2M15 8l3 2-3 2',Geography:'M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0M2 12h20M12 2q-9 10 0 20q9-10 0-20',History:'M2 8l10-6 10 6zM5 11v7m5-7v7m4-7v7m5-7v7M2 21h20',close:'M6 6l12 12M18 6L6 18'}
 const icon=n=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[n]+'"/></svg>'
@@ -144,7 +151,7 @@ async function profileHeaders(){
  return signedUser?{'X-Firebase-Token':await signedUser.getIdToken()}:{'X-Guest':state.id}
 }
 async function activateAccount(user){
- const session=await fetch('/firebase-session',{headers:{'X-Firebase-Token':await user.getIdToken()}})
+ const session=await requestAPI('/firebase-session',{headers:{'X-Firebase-Token':await user.getIdToken()}})
  if(!session.ok)throw Error('verification')
  isOwner=(await session.json()).admin===true
  $('manage').hidden=!isOwner
@@ -155,7 +162,7 @@ async function activateAccount(user){
 }
 async function prepareSignIn(){
  try{
- const res=await fetch('/firebase-config')
+ const res=await requestAPI('/firebase-config')
  if(!res.ok)throw Error()
  firebaseConfig=await res.json()
  if(!firebaseConfig)return
@@ -282,7 +289,7 @@ function draw(){
  const filtered=grade||sub||medium||year||kind||level||sort||$('query').value
  $('tools').innerHTML=select('All grades',gradeList.filter(g=>inLevel({g},level)),grade,"sub='';grade",'Grade ')+select('All subjects',subjects,sub,'sub')+select('All mediums',distinct('medium',['Sinhala','Tamil','English']),medium,'medium')+select('All years',distinct('year').sort().reverse(),year,'year')+select('Paper type',distinct('kind',['Past paper','Term test','Practice paper']),kind,'kind')+(filtered?'<button class=clear onclick="clearFilters()">Reset filters</button>':'')+(tab==='Trending'?'':'<span id=sort>'+select('Sort by',['Top rated','Most viewed','Subject A–Z','Highest grade','Newest year','Oldest year'],sort,'sort')+'</span>')
   $('grid').innerHTML=ids.map((i,j)=>{const p=papers[i],c=colors[subjects.indexOf(p.sub)%6].split(' '),saved=state.Saved.includes(i)
- return `<article style="--bg:${c[0]};--fg:${c[1]};animation-delay:${Math.min(j,9)*30}ms"><div class=row><div class=tile>${icon(Object.hasOwn(paths,p.sub)?p.sub:'English')}</div><span class=pill>Grade ${p.g}</span><button aria-label="Save ${p.sub}" aria-pressed="${saved}" class="save ${saved?'saved':''}" onclick="savePaper(${i})">${icon('Saved')}</button></div><h3>${p.sub}</h3><p class=muted>${p.t}</p><p class=kind>${p.exam&&p.exam!=='School'?p.exam+' · ':''}${p.kind}</p><div class=meta>${p.medium} · ${p.year} · ${p.minutes} min</div>${metrics(p,tab==="Trending")}<div class=actions><button onclick="openPaper(${i})">${icon('eye')} Preview</button><a class=purple href="${papers[i].localPdf||'/pdf/'+i}" download onclick="downloaded(${i})">${icon('down')} PDF</a></div></article>`}).join('')||'<div class=blank><p>'+(grade&&tab==='Browse'&&!papers.some(p=>p&&p.g===grade&&(!sub||sub===p.sub))?'No papers uploaded for Grade '+grade+(sub?' · '+esc(sub):'')+' yet.':filtered?(level&&!available.some(p=>inLevel(p,level))?'No '+level+' papers in this collection yet.':'No papers match these filters.'):tab==='History'?'Your previews and downloads will appear here.':tab==='Trending'?'No previews in the last 7 days. Open a paper to start the list.':'Use the bookmark icon to save a paper.')+'</p><button class=purple onclick="resetAll()">Browse all papers</button></div>'
+ return `<article style="--bg:${c[0]};--fg:${c[1]};animation-delay:${Math.min(j,9)*30}ms"><div class=row><div class=tile>${icon(Object.hasOwn(paths,p.sub)?p.sub:'English')}</div><span class=pill>Grade ${p.g}</span><button aria-label="Save ${p.sub}" aria-pressed="${saved}" class="save ${saved?'saved':''}" onclick="savePaper(${i})">${icon('Saved')}</button></div><h3>${p.sub}</h3><p class=muted>${p.t}</p><p class=kind>${p.exam&&p.exam!=='School'?p.exam+' · ':''}${p.kind}</p><div class=meta>${p.medium} · ${p.year} · ${p.minutes} min</div>${metrics(p,tab==="Trending")}<div class=actions><button onclick="openPaper(${i})">${icon('eye')} Preview</button><a class=purple href="${papers[i].localPdf||endpoint('/pdf/'+i)}" download onclick="downloaded(${i})">${icon('down')} PDF</a></div></article>`}).join('')||'<div class=blank><p>'+(grade&&tab==='Browse'&&!papers.some(p=>p&&p.g===grade&&(!sub||sub===p.sub))?'No papers uploaded for Grade '+grade+(sub?' · '+esc(sub):'')+' yet.':filtered?(level&&!available.some(p=>inLevel(p,level))?'No '+level+' papers in this collection yet.':'No papers match these filters.'):tab==='History'?'Your previews and downloads will appear here.':tab==='Trending'?'No previews in the last 7 days. Open a paper to start the list.':'Use the bookmark icon to save a paper.')+'</p><button class=purple onclick="resetAll()">Browse all papers</button></div>'
  if(tab==='History'&&state.History.length)$('grid').insertAdjacentHTML('beforeend','<button onclick="state.History=[];persist();draw()">Clear history</button>')
 }
 function downloaded(i){state.Downloads=[i,...state.Downloads.filter(n=>n!==i)];record(i)}
@@ -292,7 +299,7 @@ async function personal(which){
  try{
  let rows
  if(which==='Downloads')rows=state.Downloads.filter(i=>papers[i]).map(i=>({paper:i}))
- else{const res=await fetch('/my-comments',{headers:{...await profileHeaders()}});if(!res.ok)throw Error();rows=await res.json()}
+ else{const res=await requestAPI('/my-comments',{headers:{...await profileHeaders()}});if(!res.ok)throw Error();rows=await res.json()}
  target.innerHTML='<h3>'+which+'</h3>'+rows.filter(r=>papers[r.paper]).map(r=>{const p=papers[r.paper];return `<div class=line><div><b>Grade ${p.g} · ${esc(p.sub)}</b><small>${esc(p.t)}</small>${r.body?'<p>'+esc(r.body)+'</p>':''}</div><button class=chip onclick="modal.close();openPaper(${r.paper})">Preview</button></div>`}).join('')
  if(!target.querySelector('.line'))target.insertAdjacentHTML('beforeend','<p class=muted>Nothing here yet.</p>')
  }catch{target.textContent='Could not load your activity. Try again.'}
@@ -301,7 +308,7 @@ function record(i){state.History=[i,...state.History.filter(x=>x!==i)];persist()
 function savePaper(i){const y=state.Saved.includes(i);state.Saved=y?state.Saved.filter(x=>x!==i):[i,...state.Saved];persist();draw();notify(y?'Removed from saved':'Paper saved')}
 const modal=$('modal'),closeBtn='<button aria-label="Close" onclick="modal.close()">'+icon('close')+'</button>'
 $('guest').onclick=()=>{active=-1;modal.innerHTML='<div class=row><h3>Guest profile</h3>'+closeBtn+'</div><form><label>Display name for comments<input required maxlength=26></label><p class=muted>Saved papers and history stay in this browser. Comments are visible to other visitors.</p><br><button class=purple>Save name</button></form><div id=profileActions><button class=chip id=myDownloads>My downloads</button><button class=chip id=myComments>My comments</button></div><section id=personal></section>';googleControl();if(location.protocol==='file:')$('myComments').hidden=true;$('myDownloads').onclick=()=>personal('Downloads');$('myComments').onclick=()=>personal('My comments');let input=modal.querySelector('input');input.value=state.name;modal.querySelector('form').onsubmit=e=>{e.preventDefault();state.name=input.value.trim()||'Guest';persist();modal.close();draw()};modal.showModal()}
-function openPaper(i){record(i);active=i;const p=papers[i];modal.innerHTML=`<div class=row><h3>Grade ${p.g} · ${p.sub}</h3>${closeBtn}</div><p class=muted>${p.t} · ${p.kind}</p>${p.pdf?`<a class=chip href="/view/${i}" target="_blank" rel="noopener">Open full PDF</a><iframe title="Paper preview" style="width:100%;height:42vh;border:0" src="/view/${i}"></iframe>`:`<ol>${p.q.map(q=>'<li>'+q[0]+'</li>').join('')}</ol><details><summary>Show answers</summary><ol>${p.q.map(q=>'<li>'+q[1]+'</li>').join('')}</ol></details>`}${p.answers?`<a class=chip href="/answers/${i}" download>Answer PDF</a>`:''}<br><a class=purple href="${papers[i].localPdf||'/pdf/'+i}" download onclick="downloaded(${i})">${icon('down')} Download PDF</a><section id=rating aria-label="Rate paper"></section><hr><h3>Comments</h3><form><textarea required maxlength=450 aria-label="Comment" placeholder="Ask a question or share a tip…"></textarea><button class=purple>Post comment</button></form><div id=thread aria-live=polite>Loading…</div>`;modal.showModal();modal.scrollTop=0;if(p.localPdf){while($('rating').nextSibling)$('rating').nextSibling.remove();$('rating').remove();return}renderRating(i);engage(i,"previewed");comments(i);modal.querySelector('form').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button'),t=e.target.querySelector('textarea');if(!t.value.trim())return;b.disabled=true;if(await comments(i,'POST',t.value))t.value='';b.disabled=false}}
+function openPaper(i){record(i);active=i;const p=papers[i];modal.innerHTML=`<div class=row><h3>Grade ${p.g} · ${p.sub}</h3>${closeBtn}</div><p class=muted>${p.t} · ${p.kind}</p>${p.pdf?`<a class=chip href="${endpoint('/view/'+i)}" target="_blank" rel="noopener">Open full PDF</a><iframe title="Paper preview" style="width:100%;height:42vh;border:0" src="${endpoint('/view/'+i)}"></iframe>`:`<ol>${p.q.map(q=>'<li>'+q[0]+'</li>').join('')}</ol><details><summary>Show answers</summary><ol>${p.q.map(q=>'<li>'+q[1]+'</li>').join('')}</ol></details>`}${p.answers?`<a class=chip href="${endpoint('/answers/'+i)}" download>Answer PDF</a>`:''}<br><a class=purple href="${papers[i].localPdf||endpoint('/pdf/'+i)}" download onclick="downloaded(${i})">${icon('down')} Download PDF</a><section id=rating aria-label="Rate paper"></section><hr><h3>Comments</h3><form><textarea required maxlength=450 aria-label="Comment" placeholder="Ask a question or share a tip…"></textarea><button class=purple>Post comment</button></form><div id=thread aria-live=polite>Loading…</div>`;modal.showModal();modal.scrollTop=0;if(p.localPdf){while($('rating').nextSibling)$('rating').nextSibling.remove();$('rating').remove();return}renderRating(i);engage(i,"previewed");comments(i);modal.querySelector('form').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button'),t=e.target.querySelector('textarea');if(!t.value.trim())return;b.disabled=true;if(await comments(i,'POST',t.value))t.value='';b.disabled=false}}
 function metrics(p,weekly=false){
  const views=weekly?p.recent:p.views
  return `<div class=metrics><span class=gold>★</span>${p.votes?p.score.toFixed(1)+' ('+p.votes+')':'Unrated'}<span class=views></span>${icon('eye')}${views} view${views===1?'':'s'}${weekly?' · 7 days':''}</div>`
@@ -315,7 +322,7 @@ const pending=new Map()
 function engage(i,action,stars){
  const task=(pending.get(i)||Promise.resolve()).then(async()=>{
  try{
- const res=await fetch('/'+action+'/'+i,{method:stars===0?'DELETE':'POST',headers:{...await profileHeaders(),'Content-Type':'application/json'},body:JSON.stringify({stars})})
+ const res=await requestAPI('/'+action+'/'+i,{method:stars===0?'DELETE':'POST',headers:{...await profileHeaders(),'Content-Type':'application/json'},body:JSON.stringify({stars})})
  if(!res.ok)throw Error()
  Object.assign(papers[i],await res.json())
  if(active===i&&$('rating')){
@@ -332,7 +339,7 @@ modal.addEventListener('close',()=>{if(active!==-1)draw()})
 let seq=0
 async function comments(i,method='GET',body='',id=''){
 const n=++seq
-try{const res=await fetch('/comments/'+i+'?id='+id,{method,headers:{...await profileHeaders(),'Content-Type':'application/json'},body:method==='POST'?JSON.stringify({body,author:state.name}):undefined})
+try{const res=await requestAPI('/comments/'+i+'?id='+id,{method,headers:{...await profileHeaders(),'Content-Type':'application/json'},body:method==='POST'?JSON.stringify({body,author:state.name}):undefined})
 if(!res.ok)throw Error()
 const rows=await res.json();if(n!==seq||active!==i)return
 $('thread').textContent=rows.length?'':'No comments yet.'
@@ -341,17 +348,22 @@ for(const r of rows){let el=document.createElement('div');el.className='comment'
 $('search').insertAdjacentHTML('afterbegin',icon('search'));$('query').oninput=draw;$('go').onclick=()=>{draw();$('list').scrollIntoView({behavior:'smooth'})};$('query').onkeydown=e=>{if(e.key==='Enter')$('go').click()}
 $('manage').hidden=!isOwner
 async function launch(){
-try{const response=await fetch('/catalog',{headers:{...await profileHeaders()}})
-if(!response.ok)throw Error()
-for(const p of await response.json())papers[p.id]=p
-$('askPaper').hidden=false
-draw()
- }catch{$('grid').innerHTML='<p>Could not load papers. <button class=chip onclick="launch()">Retry</button></p>'}}
-window.addEventListener('DOMContentLoaded',async()=>{
- if(location.protocol==='file:'){
- const sample=await new Promise(resolve=>{
+ let reason='Network error'
+ try{
+ const response=await requestAPI('/catalog',{headers:{...await profileHeaders()}})
+ reason=response.ok?'Invalid catalog':'HTTP '+response.status
+ if(!response.ok)throw Error()
+ const rows=await response.json()
+ if(!Array.isArray(rows))throw Error()
+ for(const p of rows)papers[p.id]=p
+ $('askPaper').hidden=false
+ }catch{await showSamples(reason);return}
+ draw()
+}
+async function showSamples(reason){
+ const sample=window.previewPapers||await new Promise(resolve=>{
  const element=document.createElement('script')
- element.src='./preview.js'
+ element.src=location.protocol==='file:'?'./preview.js':'/preview.js'
  element.onload=()=>resolve(window.previewPapers)
  element.onerror=()=>resolve(null)
  document.head.append(element)
@@ -360,10 +372,12 @@ window.addEventListener('DOMContentLoaded',async()=>{
  for(const [id,{file,...p}] of sample.entries()){
  papers[id]={...p,id,year:'2026',medium:'English',kind:'Practice paper',minutes:'15',votes:0,views:0,recent:0,score:0,localPdf:URL.createObjectURL(new Blob([Uint8Array.from(atob(file),c=>c.charCodeAt(0))],{type:'application/pdf'}))}
  }
- $('list').insertAdjacentHTML('beforebegin','<p class="muted" style="margin-bottom:16px">Local preview · Deploy to Netlify for login, admin tools, ratings, comments and the assistant.</p>')
+ $('list').insertAdjacentHTML('beforebegin','<p class="muted" style="margin-bottom:16px">'+(location.protocol==='file:'?'Local preview':'Sample papers only · Live catalog unavailable ('+esc(reason)+')')+' <button class="chip" onclick="location.reload()">Retry</button></p>')
  draw()
  return
  }
+window.addEventListener('DOMContentLoaded',async()=>{
+ if(location.protocol==='file:')return showSamples('offline')
  await prepareSignIn()
  if(location.pathname.replace(/\/$/,'')==='/admin'){
  if(isOwner){await startAdmin();return}
@@ -406,7 +420,7 @@ function renderResults(ids){
  box.querySelector('b').textContent=p.g+' ශ්‍රේණිය · '+p.sub+' · '+p.t
  box.querySelector('small').textContent=[p.year,p.medium,p.kind].join(' · ')
  box.querySelector('button').onclick=()=>{comeBack=true;chat.close();openPaper(i)}
- const link=box.querySelector('a');link.href='/pdf/'+i;link.onclick=()=>downloaded(i)
+ const link=box.querySelector('a');link.href=endpoint('/pdf/'+i);link.onclick=()=>downloaded(i)
  logBox.append(box)
  }
  pos+=4;if(pos<ids.length)logBox.append(more)
@@ -422,7 +436,7 @@ async function ask(q){
  const headers={'Content-Type':'application/json'}
  if(temporaryKey)headers['X-Temporary-Gemini']=temporaryKey
  try{
- const response=await fetch('/assistant',{method:'POST',headers,body:JSON.stringify({q,previous:context,useAI:!!(hasGemini||temporaryKey)})})
+ const response=await requestAPI('/assistant',{method:'POST',headers,body:JSON.stringify({q,previous:context,useAI:!!(hasGemini||temporaryKey)})})
  if(!response.ok)throw Error()
  const result=await response.json()
  if(turn!==turnId)return
@@ -450,7 +464,7 @@ const num=id=>stats.downloads.find(x=>x.paper===id)?.n||0
 async function api(path,obj){
 const headers=await profileHeaders()
 if(obj&&!(obj instanceof FormData))headers['Content-Type']='application/json'
-const res=await fetch('/admin/'+path,{headers,method:obj?'POST':'GET',body:obj instanceof FormData?obj:JSON.stringify(obj)})
+const res=await requestAPI('/admin/'+path,{headers,method:obj?'POST':'GET',body:obj instanceof FormData?obj:JSON.stringify(obj)})
 if(!res.ok)throw Error((await res.json().catch(()=>null))?.error||'Request failed. Please retry.')
 return res.json()}
 async function startAdmin(){
@@ -476,7 +490,7 @@ $('body').innerHTML=`<div class=stats>${[['Live papers',published.length],['PDF 
 else{$('body').innerHTML='<div class=panel><input id=filter type=search placeholder="Search subject, grade, exam, medium or year" oninput="entries(this.value)"><div id=rows></div></div>';entries('')}
 }
 function entries(q){
-$('rows').innerHTML=stats.items.filter(p=>!!p.hidden===(section==='Archive')&&[p.t,p.sub,p.g,p.year,p.medium,p.exam,p.kind].join(' ').toLowerCase().includes(q.toLowerCase())).reverse().map(p=>`<div class=line><div><b>${p.sub} · ${p.t}</b><small>Grade ${p.g} · ${p.medium} · ${p.year} · ${num(p.id)} downloads</small></div>${p.hidden?'':`<a class=chip target="_blank" rel=noopener href="/view/${p.id}">View</a>`}<button class=chip onclick="edit(${p.id})">Edit</button><button class=chip onclick="change('archive',${p.id},${!p.hidden})">${p.hidden?'Restore':'Archive'}</button></div>`).join('')||'<p class=blank>No papers here.</p>'}
+$('rows').innerHTML=stats.items.filter(p=>!!p.hidden===(section==='Archive')&&[p.t,p.sub,p.g,p.year,p.medium,p.exam,p.kind].join(' ').toLowerCase().includes(q.toLowerCase())).reverse().map(p=>`<div class=line><div><b>${p.sub} · ${p.t}</b><small>Grade ${p.g} · ${p.medium} · ${p.year} · ${num(p.id)} downloads</small></div>${p.hidden?'':`<a class=chip target="_blank" rel=noopener href="${endpoint('/view/'+p.id)}">View</a>`}<button class=chip onclick="edit(${p.id})">Edit</button><button class=chip onclick="change('archive',${p.id},${!p.hidden})">${p.hidden?'Restore':'Archive'}</button></div>`).join('')||'<p class=blank>No papers here.</p>'}
 function notes(rows){return rows.map(c=>`<div class=line><div><small>${esc(c.author)} · ${esc(stats.items.find(p=>p.id===c.paper)?.t||'Paper')} · ${new Date(c.stamp).toLocaleDateString()}</small>${esc(c.body)}</div><button class=chip onclick="change('moderate',${c.id},${!c.hidden})">${c.hidden?'Restore':'Hide'}</button></div>`).join('')||'<p class=muted>No comments yet.</p>'}
 async function change(path,id,hide){try{await api(path,{id,hide});await refresh();notify(hide?(path==='archive'?'Paper archived':'Comment hidden'):'Restored')}catch(e){notify(e.message)}}
 function edit(id){

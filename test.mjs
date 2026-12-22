@@ -1,3 +1,4 @@
+import {route} from './routes.js'
 import {BlobsServer} from '@netlify/blobs/server'
 import {getStore} from '@netlify/blobs'
 import {mkdtempSync,rmSync} from 'node:fs'
@@ -21,7 +22,7 @@ const site='https://example.org'
 function request(path,user,body){
  const headers={Origin:site,'X-Guest':'0'.repeat(36)}
  if(user)headers['X-Firebase-Token']='test.'+Buffer.from(JSON.stringify({aud:'chamod-ai',iss:'https://securetoken.google.com/chamod-ai',sub:user,exp:Date.now()/1000+600,firebase:{sign_in_provider:'google.com'}})).toString('base64url')+'.'+user
- return run(new Request(site+path,{method:body?'POST':'GET',headers,body:body instanceof FormData?body:JSON.stringify(body)}),store,env)
+ return run(route(new Request(site+'/.netlify/functions/api?route='+path,{method:body?'POST':'GET',headers,body:body instanceof FormData?body:JSON.stringify(body)}),path==='/assistant'),store,env)
 }
 assert.equal((await request('/admin/stats')).status,403)
 assert.equal((await request('/admin/stats','student')).status,403)
@@ -48,3 +49,15 @@ for(const hide of [true,false]){
 }
 console.log('Access checks, storage, uploads, edits, search, comments, archive and restore passed')
 }finally{await server.stop();rmSync(directory,{recursive:true,force:true})}
+import vm from 'node:vm'
+import {readFileSync} from 'node:fs'
+const page=readFileSync('dist/index.html','utf8')
+const papers=[]
+let warning=''
+const context=vm.createContext({papers,window:{},location:{protocol:'https:'},URL,Blob,atob,draw(){},esc:String,profileHeaders:async()=>({}),requestAPI:async()=>new Response('Unavailable',{status:404}),$:()=>({insertAdjacentHTML:(p,text)=>{warning=text}})})
+vm.runInContext(readFileSync('dist/preview.js','utf8'),context)
+await vm.runInContext(page.slice(page.indexOf('async function launch()'),page.indexOf("window.addEventListener('DOMContentLoaded'"))+';launch()',context)
+assert.equal(papers.length,9)
+assert.match(warning,/HTTP 404/)
+assert.ok(papers.every(p=>p.localPdf.startsWith('blob:')))
+console.log('HTTP 404 sample fallback verified')

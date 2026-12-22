@@ -10,3 +10,63 @@
   from = "/admin"
   to = "/index.html"
   status = 200
+
+[[redirects]]
+  from = "/catalog"
+  to = "/.netlify/functions/api?route=/catalog"
+  status = 200
+
+[[redirects]]
+  from = "/firebase-config"
+  to = "/.netlify/functions/api?route=/firebase-config"
+  status = 200
+
+[[redirects]]
+  from = "/firebase-session"
+  to = "/.netlify/functions/api?route=/firebase-session"
+  status = 200
+
+[[redirects]]
+  from = "/my-comments"
+  to = "/.netlify/functions/api?route=/my-comments"
+  status = 200
+
+[[redirects]]
+  from = "/admin/:action"
+  to = "/.netlify/functions/api?route=/admin/:action"
+  status = 200
+
+[[redirects]]
+  from = "/previewed/:id"
+  to = "/.netlify/functions/api?route=/previewed/:id"
+  status = 200
+
+[[redirects]]
+  from = "/rate/:id"
+  to = "/.netlify/functions/api?route=/rate/:id"
+  status = 200
+
+[[redirects]]
+  from = "/comments/:id"
+  to = "/.netlify/functions/api?route=/comments/:id"
+  status = 200
+
+[[redirects]]
+  from = "/pdf/:id"
+  to = "/.netlify/functions/api?route=/pdf/:id"
+  status = 200
+
+[[redirects]]
+  from = "/view/:id"
+  to = "/.netlify/functions/api?route=/view/:id"
+  status = 200
+
+[[redirects]]
+  from = "/answers/:id"
+  to = "/.netlify/functions/api?route=/answers/:id"
+  status = 200
+
+[[redirects]]
+  from = "/assistant"
+  to = "/.netlify/functions/gemini"
+  status = 200
