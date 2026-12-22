@@ -1,3 +1,5 @@
+CL-02 • Upload all files to the repository root. The build creates missing netlify/functions entries. Check /version.txt after deploy.
+
 # Chamod Learn • Netlify Admin
 
 ## පළමු වතාවට setup කරන හැටි
@@ -34,4 +36,4 @@ Check the home page in a private window. Try preview, Sinhala search, download a
 
 ## Local preview
 
-Extract the entire ZIP and open index.html beside preview.js. The local preview has nine sample papers. Deploy the full source via GitHub to use backend features at /admin. The static preview file is excluded from the Netlify build.
+Extract the entire ZIP and open index.html directly. The local preview has nine sample papers. Deploy the full source via GitHub to use backend features at /admin. The static preview file is excluded from the Netlify build.

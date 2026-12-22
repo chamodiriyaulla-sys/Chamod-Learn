@@ -54,8 +54,8 @@ import {readFileSync} from 'node:fs'
 const page=readFileSync('dist/index.html','utf8')
 const papers=[]
 let warning=''
-const context=vm.createContext({papers,window:{},location:{protocol:'https:'},URL,Blob,atob,draw(){},esc:String,profileHeaders:async()=>({}),requestAPI:async()=>new Response('Unavailable',{status:404}),$:()=>({insertAdjacentHTML:(p,text)=>{warning=text}})})
-vm.runInContext(readFileSync('dist/preview.js','utf8'),context)
+const context=vm.createContext({papers,document:{getElementById:()=>({textContent:page.split('id="sampleData" type="application/json">')[1].split('</script>')[0]})},window:{},location:{protocol:'https:'},URL,Blob,atob,draw(){},esc:String,profileHeaders:async()=>({}),requestAPI:async()=>new Response('Unavailable',{status:404}),$:()=>({insertAdjacentHTML:(p,text)=>{warning=text}})})
+
 await vm.runInContext(page.slice(page.indexOf('async function launch()'),page.indexOf("window.addEventListener('DOMContentLoaded'"))+';launch()',context)
 assert.equal(papers.length,9)
 assert.match(warning,/HTTP 404/)
